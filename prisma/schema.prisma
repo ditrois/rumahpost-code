@@ -1,0 +1,768 @@
+// Prisma schema for RumahPost
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  AGENT
+  ADMIN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified")
+  passwordHash  String?   @map("password_hash")
+  role          Role      @default(AGENT)
+  image         String?
+  suspendedAt   DateTime? @map("suspended_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  accounts           Account[]
+  agentProfile       AgentProfile?
+  listings           Listing[]
+  subscriptions      Subscription[]
+  payments           Payment[]
+  socialAccounts     SocialAccount[]
+  autopostJobs       AutopostJob[]
+  postingSlots       PostingSlot[]
+  agentPostingConfig AgentPostingConfig?
+  platformFormats    AgentPlatformFormat[]
+  propertyConnection PropertyConnection?
+  propertyAuthCodes  PropertyAuthCode[]
+  discountRedemptions DiscountRedemption[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model AgentProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique @map("user_id")
+  slug            String   @unique
+  whatsappPhone   String   @map("whatsapp_phone")
+  agencyName      String?  @map("agency_name")
+  bio             String?
+  photoUrl        String?  @map("photo_url")
+  zernioProfileId String?  @unique @map("zernio_profile_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("agent_profiles")
+}
+
+// --- Indonesian administrative regions (seeded from prisma/data/*.json) ---
+
+model Province {
+  id   String @id // BPS/Kemendagri code, e.g. "31"
+  name String // Title-cased at seed time, e.g. "DKI Jakarta"
+  slug String @unique
+
+  cities   City[]
+  listings Listing[]
+
+  @@map("provinces")
+}
+
+model City {
+  id         String @id // BPS/Kemendagri code, e.g. "3171"
+  provinceId String @map("province_id")
+  name       String // Keeps "Kota"/"Kabupaten" prefix, e.g. "Kota Jakarta Selatan"
+  slug       String @unique
+
+  province  Province   @relation(fields: [provinceId], references: [id])
+  districts District[]
+  listings  Listing[]
+
+  @@map("cities")
+}
+
+model District {
+  id     String @id // BPS/Kemendagri code, e.g. "3171010"
+  cityId String @map("city_id")
+  name   String
+  slug   String
+
+  city     City      @relation(fields: [cityId], references: [id])
+  villages Village[]
+  listings Listing[]
+
+  @@unique([cityId, slug])
+  @@map("districts")
+}
+
+model Village {
+  id         String @id // BPS/Kemendagri code, e.g. "3171010001"
+  districtId String @map("district_id")
+  name       String
+  slug       String
+
+  district District  @relation(fields: [districtId], references: [id])
+  listings Listing[]
+
+  @@unique([districtId, slug])
+  @@map("villages")
+}
+
+// --- Listings ---
+
+enum ListingPurpose {
+  JUAL
+  SEWA
+}
+
+enum RentPeriod {
+  PER_BULAN
+  PER_TAHUN
+}
+
+enum PropertyType {
+  RUMAH
+  APARTEMEN
+  TANAH
+  RUKO
+}
+
+enum Certificate {
+  SHM
+  HGB
+  HP
+  GIRIK
+  LAINNYA
+}
+
+enum ListingStatus {
+  DRAFT
+  PUBLISHED
+  SOLD
+  ARCHIVED
+}
+
+/// NOTE on `priceIdr` (BigInt): convert at read boundaries with `Number()` —
+/// IDR property prices fit safely under 2^53 (~9 quadrillion rupiah).
+/// A connected ditrois/property account.
+///
+/// One property user maps to exactly one RumahPost agent and vice versa
+/// (both sides unique), so there is never ambiguity about where a property
+/// syncs to. Reconnecting replaces the row rather than adding a second.
+model PropertyConnection {
+  id      String @id @default(cuid())
+  agentId String @unique @map("agent_id")
+  /// The property-side user id, so a reconnect from the same user is
+  /// recognised rather than silently creating a parallel connection.
+  sourceUserId String @unique @map("source_user_id")
+  /// SHA-256 of the bearer token. The raw token is shown once at issue and
+  /// never stored — a database leak must not hand over live credentials.
+  tokenHash String    @unique @map("token_hash")
+  lastSyncAt DateTime? @map("last_sync_at")
+  lastError  String?   @map("last_error")
+  revokedAt  DateTime? @map("revoked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  agent    User                   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  requests PropertySyncRequest[]
+
+  @@map("property_connections")
+}
+
+/// Single-use authorization code from the connect flow.
+model PropertyAuthCode {
+  id           String   @id @default(cuid())
+  /// SHA-256 of the code, for the same reason as the token.
+  codeHash     String   @unique @map("code_hash")
+  agentId      String   @map("agent_id")
+  sourceUserId String   @map("source_user_id")
+  redirectUri  String   @map("redirect_uri")
+  expiresAt    DateTime @map("expires_at")
+  usedAt       DateTime? @map("used_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  agent User @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("property_auth_codes")
+}
+
+/// Idempotency record for a sync POST.
+///
+/// The row is inserted BEFORE the sync runs, not after. Writing it after
+/// only deduplicates SEQUENTIAL retries — and a client timeout produces a
+/// CONCURRENT one, which sailed straight through and ran a second full sync
+/// in parallel (observed in production: ~700 photos fetched and uploaded
+/// twice, and the loser's insert then failed the unique constraint).
+model PropertySyncRequest {
+  id             String   @id @default(cuid())
+  connectionId   String   @map("connection_id")
+  idempotencyKey String   @map("idempotency_key")
+  /// Hash of the request body, so reusing a key with different content is a
+  /// conflict rather than a silently wrong cached answer.
+  bodyHash       String   @map("body_hash")
+  /// Null while the sync is still running — that is what distinguishes
+  /// "in progress" from "done, here is the answer again".
+  response       Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  connection PropertyConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, idempotencyKey])
+  @@index([createdAt])
+  @@map("property_sync_requests")
+}
+
+model Listing {
+  id                 String         @id @default(cuid())
+  agentId            String         @map("agent_id")
+  title              String
+  slug               String         @unique
+  description        String         @db.Text
+  purpose            ListingPurpose
+  rentPeriod         RentPeriod?    @map("rent_period") // only set when purpose = SEWA
+  propertyType       PropertyType   @map("property_type")
+  priceIdr           BigInt         @map("price_idr")
+  priceUnit          String         @default("GLOBAL") @map("price_unit")
+  bedrooms           Int?
+  bathrooms          Int?
+  landAreaM2         Int?           @map("land_area_m2")
+  buildingAreaM2     Int?           @map("building_area_m2")
+  floors             Int?
+  facingDirections   String[]       @default([]) @map("facing_directions")
+  roadWidthM         Float?         @map("road_width_m")
+  roadAccess         String?        @map("road_access")
+  isCorner           Boolean?       @map("is_corner")
+  frontageWidthM     Float?         @map("frontage_width_m")
+  landLengthM        Float?         @map("land_length_m")
+  electricityVa      Int?           @map("electricity_va")
+  waterSource        String?        @map("water_source")
+  carportCapacity    Int?           @map("carport_capacity")
+  landZone           String?        @map("land_zone")
+  sellingPoints      String[]       @default([]) @map("selling_points")
+  additionalBenefits String[]       @default([]) @map("additional_benefits")
+  certificate        Certificate?
+  provinceId         String         @map("province_id")
+  cityId             String         @map("city_id")
+  districtId         String?        @map("district_id")
+  villageId          String?        @map("village_id")
+  address            String         @db.Text
+  latitude           Float?
+  longitude          Float?
+  videoUrl           String?        @map("video_url")
+  generatedVideoUrl  String?        @map("generated_video_url")
+  videoRenderedAt    DateTime?      @map("video_rendered_at")
+  status             ListingStatus  @default(DRAFT)
+  publishedAt        DateTime?      @map("published_at")
+  /// Set only on listings created by an integration, e.g.
+  /// "ditrois-property". Null means the agent created it by hand or by ZIP
+  /// import, and sync must never touch it.
+  sourceSystem       String?        @map("source_system")
+  sourcePropertyId   String?        @map("source_property_id")
+  /// Ranking inputs, persisted rather than read from the incoming payload.
+  ///
+  /// A partial sync says nothing about the properties it omits, so ranking
+  /// those from the payload treated them as having no priority and let an
+  /// unrelated update displace a listing the agent had promoted. Storing
+  /// them also lets the quota be re-ranked when a plan changes, with no
+  /// payload at all.
+  sourceStatus       String?        @map("source_status")
+  sourcePriority     String?        @map("source_priority")
+  sourceVerifiedAt   DateTime?      @map("source_verified_at")
+  sourceUpdatedAt    DateTime?      @map("source_updated_at")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  agent        User           @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  province     Province       @relation(fields: [provinceId], references: [id])
+  city         City           @relation(fields: [cityId], references: [id])
+  district     District?      @relation(fields: [districtId], references: [id])
+  village      Village?       @relation(fields: [villageId], references: [id])
+  photos       ListingPhoto[]
+  autopostJobs AutopostJob[]
+
+  /// Upsert key for sync. Scoped to the agent so the same source property
+  /// reaching two accounts cannot collide.
+  @@unique([agentId, sourceSystem, sourcePropertyId])
+  @@index([status, cityId, propertyType, priceIdr])
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([agentId, status])
+  @@map("listings")
+}
+
+model ListingPhoto {
+  id                 String   @id @default(cuid())
+  listingId          String   @map("listing_id")
+  cloudinaryPublicId String   @map("cloudinary_public_id")
+  secureUrl          String   @map("secure_url")
+  /// The upstream URL this photo was copied from, for synced listings only.
+  /// Comparing it is what lets a daily re-sync skip re-uploading photos that
+  /// have not changed; null for hand-uploaded and ZIP-imported photos.
+  sourceUrl          String?  @map("source_url")
+  width              Int
+  height             Int
+  sortOrder          Int      @map("sort_order")
+  isCover            Boolean  @default(false) @map("is_cover")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+  @@map("listing_photos")
+}
+
+// --- Subscriptions & manual payments ---
+
+enum SubscriptionStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  QRIS
+}
+
+enum PaymentStatus {
+  AWAITING_PROOF
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model SubscriptionPlan {
+  id                        String   @id @default(cuid())
+  code                      String   @unique // "basic" | "pro" | "premium"
+  name                      String
+  priceIdr                  Int      @map("price_idr")
+  durationDays              Int      @default(30) @map("duration_days")
+  maxActiveListings         Int      @map("max_active_listings")
+  maxChannels               Int      @map("max_channels") // enforced in Phase 5 (social channels)
+  postsPerDay               Int      @default(1) @map("posts_per_day")
+  isActive                  Boolean  @default(true) @map("is_active")
+  sortOrder                 Int      @map("sort_order")
+  createdAt                 DateTime @default(now()) @map("created_at")
+  updatedAt                 DateTime @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+  discountCodes DiscountCode[]
+
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  agentId          String             @map("agent_id")
+  planId           String             @map("plan_id")
+  status           SubscriptionStatus @default(PENDING_PAYMENT)
+  startsAt         DateTime?          @map("starts_at")
+  endsAt           DateTime?          @map("ends_at")
+  reminderSentH7At DateTime?          @map("reminder_sent_h7_at")
+  reminderSentH1At DateTime?          @map("reminder_sent_h1_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  agent    User             @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id])
+  payments Payment[]
+
+  @@index([agentId, status])
+  @@index([status, endsAt])
+  @@map("subscriptions")
+}
+
+/// One payment per subscription attempt; a rejected payment is re-submitted
+/// on the SAME row (proof replaced, status back to UNDER_REVIEW), so the
+/// subscriptionId FK is intentionally non-unique.
+/// Percentage of the plan price, or a flat rupiah amount.
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+/// Whether a code works on a first purchase, a renewal, or both.
+enum DiscountAppliesTo {
+  NEW
+  RENEWAL
+  BOTH
+}
+
+model DiscountCode {
+  id             String            @id @default(cuid())
+  /// Stored UPPER-CASED; lookups upper-case the input, which is what makes
+  /// the code case-insensitive without a functional index.
+  code           String            @unique
+  name           String
+  type           DiscountType
+  /// Percent (1-100) for PERCENTAGE, rupiah for FIXED.
+  value          Int
+  /// Caps a percentage discount in rupiah. Ignored for FIXED.
+  maxDiscountIdr Int?              @map("max_discount_idr")
+  /// null = every plan.
+  planId         String?           @map("plan_id")
+  appliesTo      DiscountAppliesTo @default(BOTH) @map("applies_to")
+  startsAt       DateTime?         @map("starts_at")
+  endsAt         DateTime?         @map("ends_at")
+  /// null = unlimited.
+  maxRedemptions Int?              @map("max_redemptions")
+  maxPerAgent    Int?              @map("max_per_agent")
+  isActive       Boolean           @default(true) @map("is_active")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  plan        SubscriptionPlan?    @relation(fields: [planId], references: [id])
+  redemptions DiscountRedemption[]
+
+  @@map("discount_codes")
+}
+
+/// One row per payment that used a code.
+///
+/// The UNIQUE paymentId is the concurrency guard: two requests racing to
+/// redeem the last remaining use both insert, and exactly one survives —
+/// counting rows before inserting would let both through.
+model DiscountRedemption {
+  id             String   @id @default(cuid())
+  discountCodeId String   @map("discount_code_id")
+  agentId        String   @map("agent_id")
+  paymentId      String   @unique @map("payment_id")
+  /// Rupiah actually taken off, snapshotted so later edits to the code
+  /// cannot rewrite what this transaction was worth.
+  discountIdr    Int      @map("discount_idr")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  discountCode DiscountCode @relation(fields: [discountCodeId], references: [id], onDelete: Cascade)
+  agent        User         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  payment      Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([discountCodeId, agentId])
+  @@map("discount_redemptions")
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  subscriptionId  String        @map("subscription_id")
+  agentId         String        @map("agent_id")
+  amountIdr       Int           @map("amount_idr") // priceAfterDiscount + uniqueCode
+  uniqueCode      Int           @map("unique_code")
+  /// Price snapshot, so editing or deleting a code later cannot change what
+  /// an existing transaction was worth. basePriceIdr is the plan price at
+  /// purchase time; discountIdr is 0 when no code was used.
+  basePriceIdr    Int           @default(0) @map("base_price_idr")
+  discountIdr     Int           @default(0) @map("discount_idr")
+  /// The literal code as typed, kept even if the code row is deleted.
+  discountCode    String?       @map("discount_code")
+  method          PaymentMethod @default(BANK_TRANSFER)
+  proofPublicId   String?       @map("proof_public_id")
+  proofUploadedAt DateTime?     @map("proof_uploaded_at")
+  status          PaymentStatus @default(AWAITING_PROOF)
+  reviewedById    String?       @map("reviewed_by_id")
+  reviewedAt      DateTime?     @map("reviewed_at")
+  rejectionReason String?       @map("rejection_reason")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  subscription Subscription        @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  agent        User                @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  redemption   DiscountRedemption?
+
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+// --- Social channels & autopost (Zernio) ---
+
+/// What an autopost sends to a given platform.
+enum MediaFormat {
+  VIDEO
+  IMAGE
+}
+
+/// Overlay burned onto a COPY of each listing photo for image posts.
+/// NONE posts the original Cloudinary URL untouched — nothing is downloaded,
+/// composited or re-uploaded, so "originals are never modified" holds by
+/// construction rather than by care.
+enum ImageOverlayTemplate {
+  NONE
+  MINIMAL
+  BARIS_BAWAH
+  DETAIL_PROPERTI
+}
+
+enum SocialPlatform {
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+  TWITTER
+  THREADS
+  YOUTUBE
+}
+
+enum SocialAccountStatus {
+  CONNECTED
+  DISCONNECTED
+}
+
+/// A social channel connected through Zernio. One channel per platform per
+/// agent; disconnects are soft (status flip) so autopost history keeps its FK.
+model SocialAccount {
+  id              String              @id @default(cuid())
+  agentId         String              @map("agent_id")
+  zernioAccountId String              @unique @map("zernio_account_id")
+  platform        SocialPlatform
+  displayName     String              @map("display_name")
+  avatarUrl       String?             @map("avatar_url")
+  status          SocialAccountStatus @default(CONNECTED)
+  connectedAt     DateTime            @default(now()) @map("connected_at")
+  disconnectedAt  DateTime?           @map("disconnected_at")
+
+  agent    User              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  attempts AutopostAttempt[]
+
+  @@unique([agentId, platform])
+  @@index([agentId, status])
+  @@map("social_accounts")
+}
+
+enum AutopostTrigger {
+  PUBLISH
+  MANUAL
+  SCHEDULED
+}
+
+enum AutopostJobStatus {
+  PENDING
+  RENDERING
+  SENDING
+  SENT
+  RETRYING
+  COMPLETED
+  PARTIAL
+  FAILED
+}
+
+/// One autopost run for a listing (P5b creates these; webhooks update them).
+/// The table doubles as the background-job QUEUE: the worker route claims
+/// rows with `status IN (PENDING, RETRYING) AND runAfter <= now AND
+/// attemptCount < maxAttempts` (attemptCount, not "attempts" — that name is
+/// taken by the per-channel relation below).
+model AutopostJob {
+  id            String            @id @default(cuid())
+  listingId     String            @map("listing_id")
+  agentId       String            @map("agent_id")
+  trigger       AutopostTrigger
+  /// Cloudinary public_id of the rendered reel (one video per job, posted to
+  /// N channels via `attempts`, so the job — not the per-channel
+  /// AutopostAttempt — is the right owner). Null when the agent supplied a
+  /// manual `Listing.videoUrl` instead of us rendering one, or for jobs
+  /// created before this column existed. Storing it here means reclaiming
+  /// this asset later never needs `publicIdFromDeliveryUrl`'s best-effort URL
+  /// reversal (see `src/lib/cloudinary.ts`) — this id is exact.
+  videoPublicId String?           @map("video_public_id")
+  /// Cloudinary public_ids of the overlay COPIES made for an image post —
+  /// one per photo, so a list rather than the single id a video needs.
+  /// Recorded for the same reason as videoPublicId: without it nothing can
+  /// ever find these assets again and the bucket grows forever.
+  imagePublicIds String[]         @default([]) @map("image_public_ids")
+  status        AutopostJobStatus @default(PENDING)
+  error         String?
+  attemptCount  Int               @default(0) @map("attempt_count")
+  maxAttempts   Int               @default(4) @map("max_attempts")
+  runAfter      DateTime          @default(now()) @map("run_after")
+  lockedAt      DateTime?         @map("locked_at")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  completedAt   DateTime?         @map("completed_at")
+
+  listing     Listing           @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  agent       User              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  attempts    AutopostAttempt[]
+  postingSlot PostingSlot?
+
+  @@index([listingId, createdAt])
+  @@index([agentId, createdAt])
+  @@index([status, runAfter])
+  @@map("autopost_jobs")
+}
+
+enum AutopostAttemptStatus {
+  PENDING
+  SENT
+  POSTED
+  FAILED
+  SKIPPED
+}
+
+/// Per-channel outcome of an AutopostJob.
+model AutopostAttempt {
+  id              String                @id @default(cuid())
+  jobId           String                @map("job_id")
+  socialAccountId String                @map("social_account_id")
+  captionText     String                @map("caption_text") @db.Text
+  /// The Zernio post this attempt was sent in. A job issues one post per
+  /// media group (video vs each overlay template), so the id lives here
+  /// rather than on the job — the webhook and the reconciler both resolve
+  /// work through it.
+  zernioPostId    String?               @map("zernio_post_id")
+  status          AutopostAttemptStatus @default(PENDING)
+  skipReason      String?               @map("skip_reason")
+  errorMessage    String?               @map("error_message")
+  platformPostUrl String?               @map("platform_post_url")
+  postedAt        DateTime?             @map("posted_at")
+
+  job           AutopostJob   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, socialAccountId])
+  @@index([zernioPostId])
+  @@map("autopost_attempts")
+}
+
+/// One pre-generated posting slot for an agent. The nightly generator
+/// materialises the whole day up front so the agent can see their plan; the
+/// 5-minute tick claims each slot as it comes due.
+model PostingSlot {
+  id            String    @id @default(cuid())
+  agentId       String    @map("agent_id")
+  scheduledAt   DateTime  @map("scheduled_at")
+  claimedAt     DateTime? @map("claimed_at")
+  autopostJobId String?   @unique @map("autopost_job_id")
+  /// Why a claimed slot produced no job (no eligible listing, no channel,
+  /// kill switch). Without it a skipped slot looks identical to a broken one.
+  skipReason    String?   @map("skip_reason")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  agent       User         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  autopostJob AutopostJob? @relation(fields: [autopostJobId], references: [id])
+
+  @@unique([agentId, scheduledAt])
+  @@index([claimedAt, scheduledAt])
+  @@map("posting_slots")
+}
+
+/// Per-agent auto-posting settings and reel overlay branding.
+/// Per-agent, per-platform media choice.
+///
+/// A MISSING ROW MEANS VIDEO. That is what keeps every existing account
+/// posting exactly as it did before this feature shipped — the legacy
+/// default is expressed by absence, so no backfill can get it wrong.
+model AgentPlatformFormat {
+  id              String               @id @default(cuid())
+  agentId         String               @map("agent_id")
+  platform        SocialPlatform
+  mediaFormat     MediaFormat          @default(VIDEO) @map("media_format")
+  overlayTemplate ImageOverlayTemplate @default(NONE) @map("overlay_template")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+
+  agent User @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, platform])
+  @@map("agent_platform_formats")
+}
+
+model AgentPostingConfig {
+  id            String   @id @default(cuid())
+  agentId       String   @unique @map("agent_id")
+  isActive      Boolean  @default(false) @map("is_active")
+  postsPerDay   Int      @default(1) @map("posts_per_day")
+  timezone      String   @default("Asia/Jakarta")
+  watermarkText String?  @map("watermark_text")
+  hidePrice     Boolean  @default(false) @map("hide_price")
+  /// null = any active track is eligible.
+  audioCategory String?  @map("audio_category")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  agent User @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("agent_posting_configs")
+}
+
+/// Raw inbound Zernio webhook events. The Zernio event uuid is the primary
+/// key — insert-or-ignore gives at-most-once processing (dedupe on retries).
+model WebhookEvent {
+  id          String    @id
+  event       String
+  payload     Json
+  processedAt DateTime? @map("processed_at")
+  receivedAt  DateTime  @default(now()) @map("received_at")
+
+  @@map("webhook_events")
+}
+
+/// Key-value store for admin-editable settings (bank account, QRIS image).
+model AppSetting {
+  key   String @id
+  value String
+
+  @@map("app_settings")
+}
+
+/// Append-only admin action trail. `actorId` is a plain string (no FK) so
+/// audit rows survive account deletion.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String   @map("actor_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  meta       Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+/// Admin-managed background music library for generated reels. `category` is
+/// a free-form string (not an enum) so admins can add genres without a
+/// migration; the agent's dropdown is built from the distinct active values.
+model Audio {
+  id        String   @id @default(cuid())
+  name      String
+  category  String
+  fileUrl   String   @map("file_url")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([isActive, category])
+  @@map("audios")
+}

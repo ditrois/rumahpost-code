@@ -1,0 +1,12 @@
+-- Removes a column nothing has read since #60 took the weekly per-listing
+-- post limit out end to end. It survived that change because Prisma does not
+-- drop columns absent from the schema, so it has sat in production looking
+-- like a live setting to anyone inspecting the database.
+--
+-- Kept until now only in case a "skip the slot when the sole eligible
+-- listing was posted too recently" floor wanted it back; that was decided
+-- against (see issue #79), so it has no future use.
+--
+-- The values being discarded are basic=1, pro=2, premium=3 — recorded here
+-- because the column is going and this is the only place they would survive.
+ALTER TABLE "subscription_plans" DROP COLUMN "max_posts_per_listing_per_week";
