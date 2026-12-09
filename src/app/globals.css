@@ -1,0 +1,208 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-jakarta), system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Brand + semantic extensions (Rumahpost design system) */
+  --color-brand: var(--brand);
+  --color-brand-press: var(--brand-press);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-neutral-tint: var(--neutral-tint);
+  --color-admin: var(--admin);
+  --color-admin-tint: var(--admin-tint);
+  --color-skeleton-1: var(--skeleton-1);
+  --color-skeleton-2: var(--skeleton-2);
+  --color-text-subtle: var(--text-subtle);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --shadow-xs: var(--rp-sh-sm);
+  --shadow-sm: var(--rp-sh-sm);
+  --shadow-md: var(--rp-sh-md);
+  --shadow-lg: var(--rp-sh-lg);
+  --shadow-xl: var(--rp-sh-lg);
+}
+
+:root {
+  /* Warm-white surfaces, warm-slate text, teal brand */
+  --background: #fbfaf8;
+  --foreground: #1b2321;
+  --card: #ffffff;
+  --card-foreground: #1b2321;
+  --popover: #ffffff;
+  --popover-foreground: #1b2321;
+  --primary: #0e8f7e;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f1ec;
+  --secondary-foreground: #1b2321;
+  --muted: #f4f1ec;
+  --muted-foreground: #5a625e;
+  --accent: #f4f1ec;
+  --accent-foreground: #1b2321;
+  --destructive: #dc2626;
+  --border: #e8e3dc;
+  --input: #e8e3dc;
+  --ring: #0e8f7e;
+  --chart-1: #0e8f7e;
+  --chart-2: #16a34a;
+  --chart-3: #2563eb;
+  --chart-4: #b45309;
+  --chart-5: #6d66f1;
+  --radius: 0.625rem;
+
+  /* Brand + semantic extensions */
+  --brand: #0e8f7e;
+  --brand-press: #0b7266;
+  --brand-strong: #0a5f54;
+  --brand-tint: #e5f4f1;
+  --brand-foreground: #ffffff;
+  --success: #16a34a;
+  --success-tint: #e6f6ec;
+  --warning: #b45309;
+  --warning-tint: #fcefda;
+  --info: #2563eb;
+  --info-tint: #e7eefd;
+  --neutral-tint: #efebe5;
+  --admin: #6d66f1;
+  --admin-tint: #ece9fd;
+  --skeleton-1: #ece8e2;
+  --skeleton-2: #f6f3ef;
+  --text-subtle: #8b918c;
+
+  --rp-sh-sm: 0 1px 2px rgba(20, 30, 28, 0.06);
+  --rp-sh-md: 0 4px 16px -4px rgba(20, 30, 28, 0.1);
+  --rp-sh-lg: 0 12px 32px -8px rgba(20, 30, 28, 0.16);
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1b2321;
+  --sidebar-primary: #0e8f7e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e5f4f1;
+  --sidebar-accent-foreground: #0b7266;
+  --sidebar-border: #e8e3dc;
+  --sidebar-ring: #0e8f7e;
+}
+
+.dark {
+  --background: #131210;
+  --foreground: #f4f1eb;
+  --card: #1d1b18;
+  --card-foreground: #f4f1eb;
+  --popover: #1d1b18;
+  --popover-foreground: #f4f1eb;
+  --primary: #15b39f;
+  --primary-foreground: #ffffff;
+  --secondary: #262320;
+  --secondary-foreground: #f4f1eb;
+  --muted: #262320;
+  --muted-foreground: #b4ada2;
+  --accent: #262320;
+  --accent-foreground: #f4f1eb;
+  --destructive: #f0685f;
+  --border: #332f2a;
+  --input: #332f2a;
+  --ring: #15b39f;
+  --chart-1: #15b39f;
+  --chart-2: #3bc167;
+  --chart-3: #5b9bf5;
+  --chart-4: #e0a64b;
+  --chart-5: #8385f7;
+
+  --brand: #15b39f;
+  --brand-press: #0f8c7c;
+  --brand-strong: #0c6a5e;
+  --brand-tint: rgba(21, 179, 159, 0.15);
+  --brand-foreground: #ffffff;
+  --success: #3bc167;
+  --success-tint: rgba(59, 193, 103, 0.16);
+  --warning: #e0a64b;
+  --warning-tint: rgba(224, 166, 75, 0.16);
+  --info: #5b9bf5;
+  --info-tint: rgba(91, 155, 245, 0.15);
+  --neutral-tint: rgba(255, 255, 255, 0.07);
+  --admin: #8385f7;
+  --admin-tint: rgba(109, 102, 241, 0.16);
+  --skeleton-1: #211f1c;
+  --skeleton-2: #2e2a26;
+  --text-subtle: #867f74;
+
+  --rp-sh-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --rp-sh-md: 0 6px 20px -6px rgba(0, 0, 0, 0.55);
+  --rp-sh-lg: 0 18px 44px -12px rgba(0, 0, 0, 0.65);
+
+  --sidebar: #1d1b18;
+  --sidebar-foreground: #f4f1eb;
+  --sidebar-primary: #15b39f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(21, 179, 159, 0.15);
+  --sidebar-accent-foreground: #15b39f;
+  --sidebar-border: #332f2a;
+  --sidebar-ring: #15b39f;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* Prices and other tabular figures line up */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

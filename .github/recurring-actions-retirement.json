@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "repository": "ditrois/rumahpost",
+  "proposed_on": "2026-10-13",
+  "status": "validated_for_retirement",
+  "owner": "property-web",
+  "production_branch": "main",
+  "restore_from_commit": "fcd6ce9d08a87d9384942dc8b2a238614f5ae1e1",
+  "deleted_workflows": [
+    ".github/workflows/weekly-rumahpost-lead-generation.yml"
+  ],
+  "already_absent_workflows": [],
+  "retained_mixed_workflows": [],
+  "source_task_ids": [
+    "rumahpost.weekly-rumahpost-lead-generation.premanandaa",
+    "rumahpost.weekly-rumahpost-lead-generation.madeersani",
+    "rumahpost.weekly-rumahpost-lead-generation.wayandevii"
+  ],
+  "merge_requirements": [
+    "User approved isolated simulated-date tests for long cadences plus read-only production samples on 19 October 2026; this is not a claim that every natural schedule or positive conditional alert has run.",
+    "Verify every source task maps to an unchanged web definition, template, metadata and previous-open guard; keep intentionally disabled tasks disabled.",
+    "Require current conflict-free branches and successful local tests and CI on the exact merge head.",
+    "Keep repository ownership property-web and preserve operational workflows, credentials, schedules and production ledgers."
+  ],
+  "rollback": [
+    "After a merge, reverting this cleanup through a reviewed PR is required before Actions can resume. The ownership variable alone cannot restore deleted workflows.",
+    "Stop web creation and wait for workers/locks; export current database Marketplace ledgers before resuming Actions; preserve database records.",
+    "Restore Actions only with separately approved production cutover across all five source repositories."
+  ],
+  "validated_on": "2026-10-19",
+  "validation_mode": "isolated-calendar-and-production-samples",
+  "validation_reference": "https://github.com/ditrois/property/blob/prod/docs/recurring-issues/retirement-validation-2026-10-19.md"
+}
