@@ -7,6 +7,21 @@ Next.js 16, React 19, Auth.js, Prisma 6 and PostgreSQL.
 This repository has independent reviewed history. Private issues, internal
 documents, screenshots and original commits remain in the private tracker.
 
+## Repository responsibilities
+
+- [Public application source and code PRs](https://github.com/ditrois/rumahpost-code).
+- [Private issue tracker and internal documents](https://github.com/ditrois/rumahpost)
+  (requires authorized private-repository access).
+
+Keep internal documents, screenshots, operational records and credentials in the
+private tracker; do not copy them into public PRs or CI artifacts. The README links
+connect the repositories without a submodule or automatic code mirror.
+
+The private cleanup is preparation only, not a production cutover. Do not merge
+the private cleanup until the old provider source is confirmed detached and the
+replacement deployment, backup/rollback and single scheduler/worker are verified.
+Both repository names remain unchanged.
+
 ## Local setup
 
 Use Node 24.15+ (24 LTS) and npm 12.2.3:
