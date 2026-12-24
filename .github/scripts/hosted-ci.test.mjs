@@ -45,3 +45,19 @@ test('Node-only workbook imports stay external with the native renderer dependen
   const config = readFileSync(new URL('next.config.ts', root), 'utf8');
   assert.match(config, /serverExternalPackages: \["ffmpeg-static", "ffprobe-static", "@napi-rs\/canvas", "exceljs"\]/);
 });
+
+
+test('repository documentation links public code and the private issue tracker without copying private content', () => {
+  const readme = readFileSync(new URL('README.md', root), 'utf8');
+  assert.match(readme, /\[Public application source and code PRs\]\(https:\/\/github\.com\/ditrois\/rumahpost-code\)/);
+  assert.match(readme, /\[Private issue tracker and internal documents\]\(https:\/\/github\.com\/ditrois\/rumahpost\)/);
+  assert.match(readme, /without a submodule or automatic code mirror/);
+  assert.match(readme, /do not copy them into public PRs or CI artifacts/);
+});
+
+test('documentation cleanup cannot be mistaken for production cutover approval', () => {
+  const readme = readFileSync(new URL('README.md', root), 'utf8');
+  assert.match(readme, /This public repository is NOT connected to production\./);
+  assert.match(readme, /Do not merge\nthe private cleanup until the old provider source is confirmed detached/);
+  assert.match(readme, /Both repository names remain unchanged\./);
+});
